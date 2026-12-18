@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extrator PMIC - Eletroinformática Técnico ALEMÃO</title>
+<style>
+:root{--bg:#15171a;--panel:#212428;--panel2:#2b2f34;--line:#3a3f45;--ink:#eceae4;--dim:#9aa0a6;--y:#f5b800;--ok:#5fd08a;--bad:#ff6b5e;--blue:#7fb7ff;
+--mono:ui-monospace,"Cascadia Mono","Consolas",monospace;--sans:"Bahnschrift","Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;background:var(--y);color:#111}
+header b{font-size:19px}header span{font-size:13px;opacity:.75}
+header .st{margin-left:auto;font-size:13px;font-weight:700;background:#111;color:var(--y);padding:4px 10px;border-radius:20px}
+header .st.on{background:var(--ok);color:#111}
+nav{display:flex;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:13px 16px;white-space:nowrap;color:var(--dim);cursor:pointer}
+nav button.on{color:var(--y);border-color:var(--y)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.row>*{flex:1 1 140px}
+label{display:block;font-size:13px;color:var(--dim);margin-bottom:4px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px}
+input[type=checkbox]{width:auto}
+.btn{background:var(--y);color:#111;border:0;border-radius:4px;padding:10px 16px;font-weight:700;cursor:pointer;flex:0 0 auto}
+.btn.alt{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.mono{font-family:var(--mono)}.note{color:var(--dim);font-size:14px}
+.warn{border-left:4px solid var(--y);padding:8px 12px;background:var(--panel2);margin:10px 0;font-size:14px}
+#log{background:#0e1012;border:1px solid var(--line);border-radius:4px;padding:10px;height:150px;overflow:auto;font-family:var(--mono);font-size:13px;white-space:pre-wrap}
+.ok{color:var(--ok)}.er{color:var(--bad)}
+.hexv{font-family:var(--mono);font-size:12.5px;background:#0e1012;border:1px solid var(--line);padding:8px;max-height:340px;overflow:auto;white-space:pre}
+.vol{color:var(--bad)}.chg{background:var(--y);color:#111}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.tag{font-size:12px;padding:2px 8px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header><div><b>Extrator PMIC</b><br><span>Eletroinformática · Técnico ALEMÃO · somente leitura</span></div><div class="st" id="st">DESCONECTADO</div></header>
+<nav id="tabs"><button data-t="con" class="on">Conexão</button><button data-t="scan">Varredura</button><button data-t="cap">Capturar</button><button data-t="ana">Análise</button><button data-t="exp">Exportar</button><button data-t="help">Ajuda</button></nav>
+<main>
+
+<section id="t-con" class="on">
+ <div class="card"><h3>CH341A</h3>
+  <div class="row">
+   <div><label>Velocidade I2C</label><select id="speed"><option value="0">20 kHz (mais seguro)</option><option value="1" selected>100 kHz</option><option value="2">400 kHz</option><option value="3">750 kHz</option></select></div>
+   <button class="btn" id="bConn">Conectar CH341A</button>
+   <button class="btn alt" id="bDemo">Modo demonstração</button>
+   <button class="btn alt" id="bDisc" disabled>Desconectar</button>
+  </div>
+  <div class="warn" id="uwarn" style="display:none"></div>
+  <p class="note">Este programa só <b>lê</b>. Ele nunca escreve nada no chip.</p>
+ </div>
+ <div class="card"><h3>Registro</h3><div id="log"></div><div class="row" style="margin-top:8px"><button class="btn alt" id="bLogSave">Salvar registro</button><button class="btn alt" id="bLogClr">Limpar</button></div></div>
+</section>
+
+<section id="t-scan">
+ <div class="card"><h3>Varredura do barramento I2C</h3>
+  <p class="note">Testa todos os endereços de 0x08 a 0x77 e mostra o primeiro byte lido de cada um. Endereços que respondem diferente de FF aparecem na lista. Toque em um endereço para usá-lo na captura.</p>
+  <div class="row"><button class="btn" id="sGo">Varrer</button><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="sAll"> mostrar também os que responderam FF</label></div>
+  <div id="sRes" style="margin-top:10px"></div>
+ </div>
+</section>
+
+<section id="t-cap">
+ <div class="card"><h3>Capturar o chip inteiro</h3>
+  <p class="note">Lê os 256 registros do endereço escolhido, várias vezes, e marca em vermelho os bytes que mudam sozinhos (status, ADC, temperatura). Esses ficam fora da análise. Se quiser, informe as tensões que você mediu nesse momento.</p>
+  <div class="row">
+   <div><label>Endereço I2C (hex)</label><input id="cAddr" class="mono" placeholder="ex.: 20"></div>
+   <div><label>Nome da captura</label><input id="cLabel" placeholder="ex.: SM4186 original"></div>
+   <div><label>Leituras seguidas</label><select id="cPass"><option>1</option><option selected>3</option><option>5</option></select></div>
+   <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="cSlow"> modo lento (1 byte por vez, para chips que não aceitam leitura em bloco)</label>
+  </div>
+  <div class="grid4" style="margin-top:10px">
+   <div><label>VGH medido (V)</label><input type="number" step="0.01" id="vVgh"></div>
+   <div><label>VGL medido (V)</label><input type="number" step="0.01" id="vVgl"></div>
+   <div><label>AVDD medido (V)</label><input type="number" step="0.01" id="vAvdd"></div>
+   <div><label>VCOM medido (V)</label><input type="number" step="0.01" id="vVcom"></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="cGo">Capturar</button></div>
+ </div>
+ <div class="card"><h3>Capturas feitas</h3><div style="overflow:auto"><table><thead><tr><th>Nome</th><th>End.</th><th>VGH</th><th>VGL</th><th>AVDD</th><th>VCOM</th><th>Instáveis</th><th></th></tr></thead><tbody id="sT"></tbody></table></div>
+  <div class="row" style="margin-top:10px"><button class="btn alt" id="sClr">Apagar todas</button></div>
+  <div class="hexv" id="hexv" style="margin-top:10px;display:none"></div>
+ </div>
+</section>
+
+<section id="t-ana">
+ <div class="card"><h3>Comparar duas capturas</h3>
+  <div class="row"><div><label>Captura A</label><select id="dA"></select></div><div><label>Captura B</label><select id="dB"></select></div><button class="btn" id="dGo">Comparar</button></div>
+  <div id="dRes" class="mono" style="margin-top:10px;font-size:13px;white-space:pre-wrap"></div>
+ </div>
+ <div class="card"><h3>Descobrir o registro de uma tensão</h3>
+  <p class="note">Usa todas as capturas do mesmo endereço que tenham a tensão escolhida informada. Quanto mais pontos diferentes, mais confiável (use 3 ou mais).</p>
+  <div class="row"><div><label>Chip</label><input id="aChip" placeholder="ex.: SM4186"></div><div><label>Endereço (hex)</label><input id="aAddr" class="mono"></div><div><label>Tensão</label><select id="aPar"><option value="vgh">VGH</option><option value="vgl">VGL</option><option value="avdd">AVDD</option><option value="vcom">VCOM</option></select></div><button class="btn" id="aGo">Calcular</button></div>
+  <div id="aRes" style="margin-top:10px"></div>
+ </div>
+</section>
+
+<section id="t-exp">
+ <div class="card"><h3>Resultados aceitos</h3><div id="rList" class="note">Nada aceito ainda.</div></div>
+ <div class="card"><h3>Levar para o gravador</h3>
+  <p class="note">Gera um arquivo .json com o que você aceitou na análise. No <b>Gravador PMIC</b>, aba Banco de dados, toque em Importar .json: o arquivo é somado ao banco, sem apagar o que já existe. Os limites mínimo e máximo saem da faixa de tensão que você mediu. Depois confira na bancada.</p>
+  <div class="row"><button class="btn" id="eJson">Exportar para o gravador (.json)</button><button class="btn alt" id="eRep">Relatório completo (.txt)</button><button class="btn alt" id="eSes">Salvar sessão (.json)</button><button class="btn alt" id="eLoad">Abrir sessão</button></div>
+  <input type="file" id="fSes" accept=".json" hidden>
+ </div>
+</section>
+
+<section id="t-help">
+ <div class="card"><h3>Como usar</h3>
+  <p><b>1.</b> Abra este arquivo no Chrome ou no Edge do PC (dois cliques). No Windows, troque o driver da CH341A por WinUSB com o Zadig (só uma vez).</p>
+  <p><b>2.</b> Ligue GND, SDA e SCL da CH341A na placa, com a placa alimentada. Não ligue o VCC da CH341A na placa.</p>
+  <p><b>3.</b> <b>Varredura</b> para achar os endereços. <b>Capturar</b> o endereço do PMIC com as tensões medidas.</p>
+  <p><b>4.</b> Mude a tensão da TV por qualquer método seguro, meça e capture de novo. Faça 3 ou mais pontos.</p>
+  <p><b>5.</b> <b>Análise</b> mostra qual byte acompanha a tensão e a fórmula. Aceite o que fizer sentido e <b>Exporte</b> para o gravador.</p>
+  <p class="note">Por ser leitura, o programa não muda nada no chip. Mesmo assim, ligar fios em placa viva exige cuidado com massa quente: use transformador de isolação.</p>
+ </div>
+</section>
+</main>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const hex=(n,w=2)=>n.toString(16).toUpperCase().padStart(w,"0");
+const parseHex=s=>{s=(s||"").trim().replace(/^0x/i,"");return /^[0-9a-f]+$/i.test(s)?parseInt(s,16):NaN};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function log(m,c){const d=$("#log"),e=document.createElement("div");if(c)e.className=c;e.textContent=new Date().toLocaleTimeString()+"  "+m;d.appendChild(e);d.scrollTop=d.scrollHeight}
+function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+$$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.classList.toggle("on",x===b));$$("section").forEach(s=>s.classList.toggle("on",s.id==="t-"+b.dataset.t))});
+
+/* ---------- CH341A ---------- */
+const CH={STREAM:0xAA,SET:0x60,STA:0x74,STO:0x75,OUT:0x80,IN:0xC0,END:0x00};
+let dev=null,demo=false,epOut=2,epIn=2;
+const connected=()=>!!dev||demo;
+function setState(on,txt){$("#st").textContent=txt;$("#st").classList.toggle("on",on);$("#bDisc").disabled=!on;$("#bConn").disabled=on;$("#bDemo").disabled=on}
+{const w=$("#uwarn");let m="";
+ if(window.self!==window.top)m="Este programa está aberto dentro de uma prévia, que bloqueia o USB. Baixe o arquivo e abra direto no Chrome ou no Edge (dois cliques).";
+ else if(!("usb" in navigator))m="Este navegador não tem WebUSB. Use o Chrome ou o Edge.";
+ if(m){w.style.display="block";w.textContent=m}}
+async function usbOut(a){const r=await dev.transferOut(epOut,new Uint8Array(a));if(r.status!=="ok")throw new Error("transferOut: "+r.status)}
+async function usbIn(n){const p=dev.transferIn(epIn,n),t=new Promise((_,j)=>setTimeout(()=>j(new Error("tempo esgotado na leitura USB")),1500));const r=await Promise.race([p,t]);if(r.status!=="ok")throw new Error("transferIn: "+r.status);return new Uint8Array(r.data.buffer)}
+async function setSpeed(){await usbOut([CH.STREAM,CH.SET|(+$("#speed").value),CH.END])}
+$("#speed").onchange=()=>{if(dev)setSpeed().catch(e=>log(e.message,"er"))};
+$("#bConn").onclick=async()=>{
+ try{
+  dev=await navigator.usb.requestDevice({filters:[{vendorId:0x1a86,productId:0x5512}]});
+  await dev.open();if(dev.configuration===null)await dev.selectConfiguration(1);
+  await dev.claimInterface(0);
+  for(const e of dev.configuration.interfaces[0].alternates[0].endpoints){if(e.direction==="out"&&e.type==="bulk")epOut=e.endpointNumber;if(e.direction==="in"&&e.type==="bulk")epIn=e.endpointNumber}
+  await setSpeed();setState(true,"CH341A CONECTADA");log("CH341A conectada.","ok");
+ }catch(e){dev=null;log("Erro ao conectar: "+e.message,"er");const w=$("#uwarn");w.style.display="block";
+  w.textContent=/permissions policy|disallowed/i.test(e.message)?"O navegador bloqueou o USB porque o programa está aberto dentro de uma prévia. Baixe o arquivo e abra direto no Chrome ou no Edge.":/No device selected/i.test(e.message)?"Nenhum dispositivo escolhido. Toque em Conectar de novo e selecione a CH341A.":"Não conectou: "+e.message+". Confira o driver WinUSB (Zadig) e o cabo."}
+};
+$("#bDemo").onclick=()=>{demo=true;setState(true,"DEMONSTRAÇÃO");log("Modo demonstração: PMIC simulado em 0x74 e EEPROM em 0x50.","ok")};
+$("#bDisc").onclick=async()=>{try{if(dev){await dev.releaseInterface(0);await dev.close()}}catch(e){}dev=null;demo=false;setState(false,"DESCONECTADO");log("Desconectado.")};
+$("#bLogSave").onclick=()=>download("registro.txt",new Blob([$("#log").innerText]));
+$("#bLogClr").onclick=()=>$("#log").innerHTML="";
+
+/* demonstração */
+const dRegs=new Uint8Array(256);dRegs[0]=0x28;dRegs[1]=0x14;dRegs[2]=0x60;let dPtr=0;
+function dRead(a,n){const o=new Uint8Array(n);if(a===0x74){for(let i=0;i<n;i++){const r=(dPtr+i)&255;o[i]=r===0x20?Math.floor(Math.random()*256):dRegs[r]}}else if(a===0x50){for(let i=0;i<n;i++)o[i]=(dPtr+i)&255}else o.fill(0xFF);return o}
+/* I2C */
+async function readReg(a,reg,n){
+ if(demo){dPtr=reg;return dRead(a,n)}
+ await usbOut([CH.STREAM,CH.STA,CH.OUT|2,a<<1,reg&255,CH.STO,CH.END]);
+ const out=new Uint8Array(n);let pos=0;
+ while(pos<n){
+  const c=Math.min(32,n-pos);
+  if(pos>0)await usbOut([CH.STREAM,CH.STA,CH.OUT|2,a<<1,(reg+pos)&255,CH.STO,CH.END]);
+  const cmd=[CH.STREAM,CH.STA,CH.OUT|1,(a<<1)|1];if(c>1)cmd.push(CH.IN|(c-1));cmd.push(CH.IN|0,CH.STO,CH.END);
+  await usbOut(cmd);out.set((await usbIn(c)).slice(0,c),pos);pos+=c;
+ }
+ return out;
+}
+async function probe(a){
+ if(demo)return dRead(a,1)[0];
+ await usbOut([CH.STREAM,CH.STA,CH.OUT|1,(a<<1)|1,CH.IN|0,CH.STO,CH.END]);return (await usbIn(1))[0];
+}
+
+/* ---------- Varredura ---------- */
+$("#sGo").onclick=async()=>{
+ if(!connected())return log("Conecte primeiro.","er");
+ const res=[];$("#sRes").textContent="Varrendo...";
+ for(let a=0x08;a<=0x77;a++){try{const b=await probe(a);if(b!==0xFF||$("#sAll").checked)res.push([a,b])}catch(e){log("Varredura parou em 0x"+hex(a)+": "+e.message,"er");break}}
+ const box=$("#sRes");box.innerHTML="";
+ if(!res.length){box.textContent="Nada respondeu. Confira GND, SDA, SCL e a alimentação da placa.";return}
+ res.forEach(([a,b])=>{const x=document.createElement("button");x.className="btn alt mono";x.style.margin="0 8px 8px 0";x.textContent="0x"+hex(a)+"  (1º byte "+hex(b)+")";x.onclick=()=>{$("#cAddr").value=hex(a);$("#aAddr").value=hex(a);$$("#tabs button")[2].click()};box.appendChild(x)});
+ log("Varredura: "+res.map(r=>"0x"+hex(r[0])).join(", "));
+};
+
+/* ---------- Capturas ---------- */
+let SNAPS=[],RES={};
+function store(){try{localStorage.setItem("extr",JSON.stringify({SNAPS,RES}))}catch(e){}}
+(function(){try{const s=JSON.parse(localStorage.getItem("extr")||"null");if(s){SNAPS=s.SNAPS||[];RES=s.RES||{}}}catch(e){}})();
+async function readBlock(a,slow){const d=new Uint8Array(256);if(slow){for(let r=0;r<256;r++)d[r]=(await readReg(a,r,1))[0]}else{for(let p=0;p<256;p+=32)d.set(await readReg(a,p,32),p)}return d}
+$("#cGo").onclick=async()=>{
+ try{
+  if(!connected())throw new Error("Conecte primeiro.");
+  const a=parseHex($("#cAddr").value);if(isNaN(a))throw new Error("Preencha o endereço (hex).");
+  const passes=+$("#cPass").value,slow=$("#cSlow").checked,reads=[];
+  $("#cGo").disabled=true;
+  for(let i=0;i<passes;i++){reads.push(await readBlock(a,slow));log("Leitura "+(i+1)+"/"+passes+" feita em 0x"+hex(a))}
+  const vol=new Array(256).fill(0);for(let r=0;r<256;r++)if(reads.some(x=>x[r]!==reads[0][r]))vol[r]=1;
+  const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};
+  SNAPS.push({id:Date.now(),label:$("#cLabel").value||("Captura "+(SNAPS.length+1)),addr:a,data:Array.from(reads[0]),vol,volts:{vgh:num("#vVgh"),vgl:num("#vVgl"),avdd:num("#vAvdd"),vcom:num("#vVcom")}});
+  store();renderSnaps();log("Captura salva: "+SNAPS[SNAPS.length-1].label+" ("+vol.reduce((s,x)=>s+x,0)+" byte(s) instáveis).","ok");
+ }catch(e){log(e.message,"er")}
+ $("#cGo").disabled=false;
+};
+function renderSnaps(){
+ const tb=$("#sT");tb.innerHTML="";
+ const fv=v=>v==null?"-":v.toFixed(2);
+ SNAPS.forEach((s,i)=>{const tr=document.createElement("tr");
+  tr.innerHTML="<td>"+esc(s.label)+"</td><td class='mono'>0x"+hex(s.addr)+"</td><td>"+fv(s.volts.vgh)+"</td><td>"+fv(s.volts.vgl)+"</td><td>"+fv(s.volts.avdd)+"</td><td>"+fv(s.volts.vcom)+"</td><td>"+s.vol.reduce((a,b)=>a+b,0)+"</td><td><button class='btn alt' data-v='"+i+"'>Ver</button> <button class='btn alt' data-x='"+i+"'>Excluir</button></td>";
+  tb.appendChild(tr)});
+ const opts=SNAPS.map((s,i)=>"<option value='"+i+"'>"+esc(s.label)+" (0x"+hex(s.addr)+")</option>").join("");
+ $("#dA").innerHTML=opts;$("#dB").innerHTML=opts;if(SNAPS.length>1)$("#dB").value=String(SNAPS.length-1);
+ renderRes();
+}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function dumpText(s,mark){let t="     00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F\n";for(let i=0;i<256;i+=16){t+=hex(i)+"   "+s.data.slice(i,i+16).map((b,j)=>hex(b)).join(" ")+"\n"}return t}
+$("#sT").addEventListener("click",e=>{
+ const v=e.target.dataset.v,x=e.target.dataset.x;
+ if(v!=null){const s=SNAPS[v],h=$("#hexv");h.style.display="block";h.innerHTML="";
+  const head=document.createElement("div");head.textContent=s.label+" - 0x"+hex(s.addr)+"   (vermelho = byte instável)";h.appendChild(head);
+  const hd=document.createElement("div");hd.textContent="     00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F";h.appendChild(hd);
+  for(let i=0;i<256;i+=16){const d=document.createElement("div");d.append(hex(i)+"   ");for(let j=0;j<16;j++){const sp=document.createElement("span");sp.textContent=hex(s.data[i+j])+" ";if(s.vol[i+j])sp.className="vol";d.appendChild(sp)}h.appendChild(d)}}
+ if(x!=null&&confirm("Excluir esta captura?")){SNAPS.splice(x,1);store();renderSnaps()}
+});
+$("#sClr").onclick=()=>{if(confirm("Apagar todas as capturas?")){SNAPS=[];store();renderSnaps();$("#hexv").style.display="none"}};
+
+/* ---------- Análise ---------- */
+$("#dGo").onclick=()=>{
+ const A=SNAPS[$("#dA").value],B=SNAPS[$("#dB").value],o=$("#dRes");
+ if(!A||!B){o.textContent="Escolha duas capturas.";return}
+ if(A.addr!==B.addr)o.textContent="Atenção: endereços diferentes.\n";else o.textContent="";
+ const l=[];for(let r=0;r<256;r++)if(A.data[r]!==B.data[r])l.push("0x"+hex(r)+":  "+hex(A.data[r])+" -> "+hex(B.data[r])+"  ("+(B.data[r]-A.data[r]>0?"+":"")+(B.data[r]-A.data[r])+")"+((A.vol[r]||B.vol[r])?"   [instável]":""));
+ o.textContent+=l.length?l.length+" diferença(s):\n"+l.join("\n"):"Capturas idênticas.";
+};
+$("#aGo").onclick=()=>{
+ const out=$("#aRes");out.innerHTML="";
+ const a=parseHex($("#aAddr").value),par=$("#aPar").value;
+ if(isNaN(a)){out.textContent="Preencha o endereço.";return}
+ const pts=SNAPS.filter(s=>s.addr===a&&s.volts[par]!=null);
+ if(pts.length<2){out.textContent="Preciso de pelo menos 2 capturas deste endereço com a tensão "+par.toUpperCase()+" informada.";return}
+ const vs=pts.map(p=>p.volts[par]);if(Math.max(...vs)-Math.min(...vs)<0.05){out.textContent="As tensões informadas são iguais. Mude a tensão entre as capturas.";return}
+ const cand=[];let changed=0,skipped=0;
+ for(let r=0;r<256;r++){
+  const vals=pts.map(p=>p.data[r]);if(vals.every(x=>x===vals[0]))continue;
+  if(pts.some(p=>p.vol[r])){skipped++;continue}
+  changed++;
+  let x=0;vals.forEach(b=>x|=(b^vals[0]));
+  let lo=0;while(!((x>>lo)&1))lo++;let hi=7;while(!((x>>hi)&1))hi--;
+  const mask=((1<<(hi+1))-1)&~((1<<lo)-1),codes=vals.map(b=>(b&mask)>>lo),n=codes.length;
+  const mc=codes.reduce((s,c)=>s+c,0)/n,mv=vs.reduce((s,c)=>s+c,0)/n;
+  let cov=0,vr=0;for(let i=0;i<n;i++){cov+=(codes[i]-mc)*(vs[i]-mv);vr+=(codes[i]-mc)**2}
+  if(vr===0)continue;
+  const step=cov/vr,base=mv-step*mc;let rms=0;for(let i=0;i<n;i++)rms+=(base+step*codes[i]-vs[i])**2;rms=Math.sqrt(rms/n);
+  if(rms<0.2)cand.push({r,mask,step,base,rms,codes});
+ }
+ cand.sort((x,y)=>x.rms-y.rms);
+ const info=document.createElement("div");info.className="note";
+ info.textContent=pts.length+" captura(s) usadas. "+changed+" byte(s) estáveis mudaram"+(skipped?" ("+skipped+" instáveis ignorados)":"")+". "+(pts.length<3?"Com apenas 2 pontos qualquer byte serve: faça um terceiro ponto. ":"")+"A máscara cobre só os bits que mudaram; para achar o passo mínimo, inclua dois pontos com a menor variação possível.";
+ out.appendChild(info);
+ if(!cand.length){const d=document.createElement("div");d.textContent="Nenhum byte segue uma reta com as tensões informadas. Confira as medidas e o endereço.";out.appendChild(d);return}
+ cand.slice(0,6).forEach(c=>{
+  const d=document.createElement("div");d.className="card";
+  d.innerHTML="<b class='mono'>Registro 0x"+hex(c.r)+"</b>  máscara 0x"+hex(c.mask)+"<br><span class='mono'>V = "+c.base.toFixed(3)+" + "+c.step.toFixed(4)+" × código</span><br><span class='note'>erro médio "+c.rms.toFixed(3)+" V · códigos "+c.codes.join(", ")+"</span><div class='row' style='margin-top:8px'><button class='btn'>Aceitar</button></div>";
+  d.querySelector("button").onclick=()=>{
+   const name=($("#aChip").value||"").trim();if(!name){alert("Digite o nome do chip no campo Chip, em cima.");return}
+   const o=RES[name]||(RES[name]={addr:hex(a)});o.addr=hex(a);
+   o[par]={reg:hex(c.r),mask:hex(c.mask),base:c.base.toFixed(3),step:c.step.toFixed(4),min:Math.min(...vs).toFixed(2),max:Math.max(...vs).toFixed(2)};
+   store();renderRes();log(name+" "+par.toUpperCase()+": reg 0x"+hex(c.r)+", passo "+c.step.toFixed(4)+" V aceito.","ok");alert("Aceito para "+name+". Veja na aba Exportar.");
+  };
+  out.appendChild(d);
+ });
+};
+function renderRes(){
+ const names=Object.keys(RES);const b=$("#rList");
+ if(!names.length){b.textContent="Nada aceito ainda.";return}
+ b.innerHTML=names.map(n=>"<div class='card'><b>"+esc(n)+"</b> <span class='tag mono'>0x"+RES[n].addr+"</span><br>"+["vgh","vgl","avdd","vcom"].map(k=>RES[n][k]?"<span class='mono'>"+k.toUpperCase()+": reg "+RES[n][k].reg+", máscara "+RES[n][k].mask+", V = "+RES[n][k].base+" + "+RES[n][k].step+" × código, faixa "+RES[n][k].min+" a "+RES[n][k].max+" V</span><br>":"").join("")+"</div>").join("");
+}
+
+/* ---------- Exportar ---------- */
+const emptyP=()=>({reg:"",mask:"FF",base:"",step:"",min:"",max:""});
+$("#eJson").onclick=()=>{
+ const names=Object.keys(RES);if(!names.length){log("Aceite algum resultado na aba Análise primeiro.","er");return}
+ const arr=names.map(n=>{const o=RES[n];const c={name:n,brands:"Extraído pelo Extrator PMIC (medido na bancada)",addr:o.addr,verified:false};["vgh","vgl","avdd","vcom"].forEach(k=>c[k]=o[k]||emptyP());return c});
+ download("pmic_extraidos.json",new Blob([JSON.stringify(arr,null,1)],{type:"application/json"}));log("Exportado: "+names.join(", "),"ok");
+};
+$("#eRep").onclick=()=>{
+ let t="RELATÓRIO - Extrator PMIC - Eletroinformática Técnico ALEMÃO\n"+new Date().toLocaleString()+"\n\n";
+ SNAPS.forEach(s=>{t+="== "+s.label+" | endereço 0x"+hex(s.addr)+" | VGH "+s.volts.vgh+" VGL "+s.volts.vgl+" AVDD "+s.volts.avdd+" VCOM "+s.volts.vcom+"\n"+dumpText(s)+"Instáveis: "+s.vol.map((v,i)=>v?"0x"+hex(i):"").filter(Boolean).join(" ")+"\n\n"});
+ download("relatorio_pmic.txt",new Blob([t]));
+};
+$("#eSes").onclick=()=>download("sessao_pmic.json",new Blob([JSON.stringify({SNAPS,RES})],{type:"application/json"}));
+$("#eLoad").onclick=()=>$("#fSes").click();
+$("#fSes").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());SNAPS=j.SNAPS||[];RES=j.RES||{};store();renderSnaps();log("Sessão carregada.","ok")}catch(x){log("Arquivo inválido.","er")}};
+
+renderSnaps();
+log("Pronto. Conecte a CH341A ou use o modo demonstração.");
+</script>
+</body>
+</html>
